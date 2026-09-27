@@ -1,24 +1,19 @@
 import "./Attendance.css";
 import { useEffect, useState, useRef, useCallback } from "react";
-import { getSession, getActiveSession, startSession, endSession, recordAttendance } from "../api/attendance";
+import { getSession, getActiveSession, recordAttendance } from "../api/attendance";
 import { listCourses, getCourseStudents } from "../api/courses";
 import { recognizeFace } from "../api/faces";
-import { listDevices } from "../api/devices";
+
 
 function Attendance() {
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [selectedSessionData, setSelectedSessionData] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
   const [courses, setCourses] = useState([]);
-  const [devices, setDevices] = useState([]);
+
   const [enrolledStudents, setEnrolledStudents] = useState([]);
   const [manualAttendance, setManualAttendance] = useState({});
 
-  // Start Session Modal
-  const [showStartModal, setShowStartModal] = useState(false);
-  const [newSessionCourseId, setNewSessionCourseId] = useState("");
-  const [newSessionLateThreshold, setNewSessionLateThreshold] = useState(15);
-  const [newSessionDeviceId, setNewSessionDeviceId] = useState("");
 
   // Status & error messages
   const [message, setMessage] = useState("");
@@ -42,15 +37,13 @@ function Attendance() {
   // --- Load Initial Data ---
   const loadData = async () => {
     try {
-      const [activeData, coursesData, devicesData] = await Promise.all([
+      const [activeData, coursesData] = await Promise.all([
         getActiveSession().catch(() => null),
         listCourses().catch(() => ({ courses: [] })),
-        listDevices().catch(() => []),
       ]);
 
       setActiveSession(activeData);
       setCourses(coursesData.courses || []);
-      setDevices(devicesData || []);
 
       if (activeData?.course_id) {
         await loadEnrolledStudents(activeData.course_id);
@@ -101,49 +94,6 @@ function Attendance() {
       setEnrolledStudents(data);
     } catch (err) {
       setMessage("Failed to load enrolled students.");
-    }
-  };
-
-
-
-
-  // --- Start & End Sessions ---
-  const handleStartSession = async (e) => {
-    e.preventDefault();
-    if (!newSessionCourseId) return;
-    setBusy(true);
-    setMessage("");
-
-    try {
-      const created = await startSession({
-        course_id: newSessionCourseId,
-        late_threshold_minutes: Number(newSessionLateThreshold) || 15,
-        device_id: newSessionDeviceId,
-      });
-      setShowStartModal(false);
-      setMessage(`Started session for course ${newSessionCourseId}`);
-      await loadData();
-      setSelectedSessionId(created.session_id);
-      await loadSessionDetails(created.session_id);
-    } catch (err) {
-      setMessage(err.message || "Could not start session.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleEndSession = async () => {
-    if (!activeSession) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      await endSession(activeSession.session_id, "completed");
-      setMessage("Active session ended. Unmarked students were set to absent.");
-      await loadData();
-    } catch (err) {
-      setMessage(err.message || "Could not end session.");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -324,28 +274,15 @@ function Attendance() {
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "10px" }}>
-          {!activeSession ? (
-            <button
-              className="export-button"
-              type="button"
-              onClick={() => setShowStartModal(true)}
-              style={{ background: "#CB2957", color: "#fff", borderColor: "#CB2957" }}
-            >
-              <span>+</span> Start New Session
-            </button>
-          ) : (
-            <button
-              className="export-button"
-              type="button"
-              onClick={handleEndSession}
-              disabled={busy}
-              style={{ background: "#111827", color: "#fff" }}
-            >
-              End Active Session
-            </button>
+        <div className="attendance-session-status">
+          {activeSession && (
+            <span className="session-live-badge">
+              Live Session Running
+            </span>
           )}
         </div>
+
+
       </div>
 
       {/* Active Session Alert Banner */}
@@ -407,8 +344,7 @@ function Attendance() {
             fontWeight: "600",
           }}
         >
-          No session currently running. You can test face recognition and liveness anytime below, or start a new
-          attendance session to record marks into Firebase.
+          No active session currently running. The scheduler will automatically create sessions according to the configured routine.
         </div>
       )}
 
@@ -941,103 +877,6 @@ function Attendance() {
         </div>
       )}
 
-
-      {/* ================= START SESSION MODAL ================= */}
-      {showStartModal && (
-        <div className="modal-overlay">
-
-          <div className="start-session-modal">
-
-            <h2>
-              Start New Attendance Session
-            </h2>
-
-            <label>
-              Select Course
-            </label>
-
-            <select
-              value={newSessionCourseId}
-              onChange={(e) =>
-                setNewSessionCourseId(e.target.value)
-              }
-            >
-              <option value="">
-                -- Choose Course --
-              </option>
-
-              {courses.map((course) => (
-                <option
-                  key={course.course_id}
-                  value={course.course_id}
-                >
-                  {course.course_name}
-                </option>
-              ))}
-
-            </select>
-
-            <label>
-              Select Device
-            </label>
-
-            <select
-              value={newSessionDeviceId}
-              onChange={(e) => setNewSessionDeviceId(e.target.value)}
-            >
-              <option value="">
-                -- Choose Device --
-              </option>
-
-              {devices.map((device) => (
-                <option
-                  key={device.device_id}
-                  value={device.device_id}
-                >
-                  {device.name} ({device.device_id})
-                </option>
-              ))}
-            </select>
-
-            <label>
-              Late Threshold (minutes)
-            </label>
-
-            <input
-              type="number"
-              value={newSessionLateThreshold}
-              onChange={(e) =>
-                setNewSessionLateThreshold(e.target.value)
-              }
-            />
-
-
-            <div className="modal-actions">
-
-              <button
-                type="button"
-                className="modal-actions-button"
-                onClick={() => setShowStartModal(false)}
-              >
-                Cancel
-              </button>
-
-
-              <button
-                type="button"
-                className="modal-actions-button"
-                onClick={handleStartSession}
-                disabled={busy}
-              >
-                {busy ? "Starting..." : "Start Session"}
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
-      )}
 
     </div>
   );

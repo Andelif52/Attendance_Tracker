@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { getDashboardStats } from "../api/reports";
 import { listCourses } from "../api/courses";
-import { listDevices } from "../api/devices";
-import { getActiveSession, startSession, endSession } from "../api/attendance";
+
+import { getActiveSession } from "../api/attendance";
 import Loader from "../components/Loader";
 
 function Dashboard() {
@@ -26,28 +26,23 @@ function Dashboard() {
 
   const [activeSession, setActiveSession] = useState(null);
 
-  const [selectedCourseId, setSelectedCourseId] = useState("");
-  const [selectedDeviceId, setSelectedDeviceId] = useState("");
-  const [devices, setDevices] = useState([]);
-  const [lateThreshold, setLateThreshold] = useState(15);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [statsData, coursesData, devicesData, sessionsData, activeData] = await Promise.all([
+      const [statsData, coursesData, activeData] = await Promise.all([
         getDashboardStats().catch(() => null),
         listCourses().catch(() => ({ courses: [] })),
-        listDevices().catch(() => []),
         getActiveSession().catch(() => null),
       ]);
 
 
       if (statsData) setStats(statsData);
       if (coursesData?.courses) setCourses(coursesData.courses);
-      if (Array.isArray(devicesData)) setDevices(devicesData);
+
       setActiveSession(activeData);
 
     } catch (error) {
@@ -61,60 +56,11 @@ function Dashboard() {
     loadData();
   }, []);
 
-  const handleStartSession = async (e) => {
-    e.preventDefault();
-    if (!selectedCourseId) {
-      setMessage("Please select a course to start a session.");
-      return;
-    }
 
-    if (!selectedDeviceId) {
-      setMessage("Please select a device to start a session.");
-      return;
-    }
-
-    setBusy(true);
-    setMessage("");
-
-    try {
-      const newSession = await startSession({
-        course_id: selectedCourseId,
-        late_threshold_minutes: Number(lateThreshold) || 15,
-        device_id: selectedDeviceId,
-      });
-      setMessage(`Session started successfully for course ID ${selectedCourseId}.`);
-      setSelectedCourseId("");
-      setSelectedDeviceId("");
-      await loadData();
-      // Optionally navigate directly to Attendance page
-      navigate("/attendance");
-    } catch (error) {
-      setMessage(error.message || "Failed to start session.");
-    } finally {
-      setBusy(false);
-      
-    }
-  };
-
-  const handleEndSession = async () => {
-    if (!activeSession) return;
-    setBusy(true);
-    setMessage("");
-
-    try {
-      await endSession(activeSession.session_id, "completed");
-      setMessage("Attendance session completed and closed.");
-      await loadData();
-    } catch (error) {
-      setMessage(error.message || "Failed to end session.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="dashboard">
-      
+
       <div className="dashboard-header">
         <div className="dashboard-title">
           <h1>Dashboard</h1>
@@ -180,124 +126,82 @@ function Dashboard() {
       </div>
 
       <div className="dashboard-content">
-        {loading? (
-          <Loader/>
-        ): (<div className="attendance-card">
-          <div className="card-header">
-            <div>
-              <h2>Start Attendance Session</h2>
-              <p>Select an accredited course to initiate face recognition attendance.</p>
-            </div>
-          </div>
 
-          {activeSession ? (
-            <div className="attendance-details">
-              <p>
-                Live session running for course:{" "}
-                <strong>
-                  {courses.find((c) => c.course_id === activeSession.course_id)?.course_name ||
-                    activeSession.course_id}
-                </strong>{" "}
-                (Late threshold: {activeSession.late_threshold_minutes}m)
-              </p>
-              <div style={{ display: "flex", gap: "10px", marginTop: "12px" }}>
+        {loading ? (
+          <Loader />
+        ) : (
+          <div className="attendance-card">
+
+            <div className="card-header">
+              <div>
+                <h2>Attendance Session Status</h2>
+                <p>
+                  Sessions are created automatically according to configured routines.
+                </p>
+              </div>
+            </div>
+
+
+            {activeSession ? (
+
+              <div className="attendance-details">
+
+                <p>
+                  Live session running for course:
+                  {" "}
+                  <strong>
+                    {
+                      courses.find(
+                        (c) =>
+                          c.course_id === activeSession.course_id
+                      )?.course_name ||
+                      activeSession.course_id
+                    }
+                  </strong>
+                </p>
+
+
                 <button
                   className="view-button"
                   type="button"
                   onClick={() => navigate("/attendance")}
-                  style={{ background: "#CB2957", color: "#fff", borderColor: "#CB2957" }}
                 >
                   Open Live Camera Console
                 </button>
-                <button
-                  className="view-button"
-                  type="button"
-                  onClick={handleEndSession}
-                  disabled={busy}
-                >
-                  End Session
-                </button>
+
+
               </div>
-            </div>
-          ) : (
-            <form className="session-form" onSubmit={handleStartSession}>
-              <select
-                value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                required
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: "8px",
-                  border: "1px solid #ccc",
-                  background: "#fff",
-                }}
-              >
-                <option value="">-- Select Course --</option>
-                {courses.map((course) => (
-                  <option key={course.course_id} value={course.course_id}>
-                    {course.course_name} ({course.course_code} · Sec {course.section})
-                  </option>
-                ))}
-              </select>
-              <select
-                value={selectedDeviceId}
-                onChange={(e) => setSelectedDeviceId(e.target.value)}
-                required
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: "8px",
-                  border: "1px solid #ccc",
-                  background: "#fff",
-                }}
-              >
-                <option value="">-- Select Device --</option>
 
-                {devices.map((device) => (
-                  <option key={device.device_id} value={device.device_id}>
-                    {device.name} ({device.device_id})
-                  </option>
-                ))}
-              </select>
+            ) : (
 
-              <input
-                placeholder="Late threshold (minutes)"
-                type="number"
-                min="1"
-                max="120"
-                value={lateThreshold}
-                onChange={(e) => setLateThreshold(e.target.value)}
-                required
-              />
+              <div className="attendance-details">
 
-              <button className="view-button" type="submit" disabled={busy || courses.length === 0}>
-                {busy ? "Starting..." : "Start Session"}
-              </button>
-            </form>
-          )}
+                <p>
+                  No active session currently running.
+                </p>
 
-          {courses.length === 0 && (
-            <p className="dashboard-description" style={{ color: "#CB2957" }}>
-              No courses found in database. Create a course first to start sessions.
-            </p>
-          )}
+                <p>
+                  The scheduler will create sessions automatically based on routines.
+                </p>
 
-          {message && (
-            <p
-              className="dashboard-description"
-              style={{
-                marginTop: "12px",
-                fontWeight: 600,
-                color: message.includes("success") || message.includes("started") ? "#15803d" : "#CB2957",
-              }}
-            >
-              {message}
-            </p>
-          )}
-        </div>)}
-        
+              </div>
 
+            )}
+
+
+            {message && (
+              <p className="dashboard-description">
+                {message}
+              </p>
+            )}
+
+
+          </div>
+        )}
 
       </div>
+
+
     </div>
   );
 }

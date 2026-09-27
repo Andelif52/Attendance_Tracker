@@ -47,6 +47,13 @@
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   font-weight: 700;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-date :hover{
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 .dashboard-date span {
@@ -164,10 +171,16 @@
 .attendance-card,
 .activity-card {
   background: #ffffff;
-  border: 1px solid #e8ebf0;
-  border-radius: 14px;
   padding: 24px;
+  border: 2px solid #DDDDDD;
+  border-radius: 14px;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attendance-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 .card-header {
@@ -260,8 +273,14 @@
 .attendance-details {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  font-size: 15px;
+  color: #CB2957;
+  padding-top: 15px;
+  font-family: sans-serif;
+  font-weight: 600;
+
 }
+
 
 .attendance-item {
   display: flex;
